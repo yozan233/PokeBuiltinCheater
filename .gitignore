@@ -1,0 +1,16 @@
+/build/
+/.idea/
+/.vscode/
+/rom_offsets.ld
+/insert.asm
+/.*.tmp
+__pycache__/
+*.py[cod]
+*.gba
+*.sav
+*.exe
+*.map
+*.o
+*.elf
+*.sgm
+* - 副本*

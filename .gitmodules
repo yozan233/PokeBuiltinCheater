@@ -1,0 +1,3 @@
+[submodule "gba-build-toolchain"]
+	path = tools
+	url = ../gba-build-toolchain
