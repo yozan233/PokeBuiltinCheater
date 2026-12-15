@@ -6,7 +6,6 @@
 #define ATTR_TID 0x1
 #define ATTR_NAME 0x2
 #define ATTR_FONT_LANG 0x3
-#define ATTR_SANITY 0x4
 #define ATTR_OT_NAME 0x7
 #define ATTR_MARKS 0x8
 #define ATTR_CHECKSUM 0x9
@@ -86,7 +85,6 @@
 #define MON_GIVEN_TO_PC         1
 #define MON_CANT_GIVE           2
 
-#define MON_DATA_SIZE 0x64
-#define MOVE_DATA_SIZE 0xC
+
 
 

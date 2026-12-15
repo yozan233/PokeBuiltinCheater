@@ -123,7 +123,14 @@
 #define MOUSE_POS_ITEM 4
 #define MOUSE_POS_OTHER 5
 
-#ifdef FIRE_RED_LEAF_GREEN
+#if defined(TRE_3X)
+/* Native gBagPockets indices in the inspected TRE 3.x ROMs. */
+#define BALLS_POCKET       4
+#define KEYITEMS_POCKET    3
+#elif defined(TRE_210)
+#define BALLS_POCKET       2
+#define KEYITEMS_POCKET    4
+#elif defined(FIRE_RED_LEAF_GREEN)
 #define BALLS_POCKET       2
 #define KEYITEMS_POCKET    1
 #elif RUBY_SAPPHIRE
@@ -204,6 +211,16 @@ struct SpriteTemplate
     /*0x0C*/ struct SpriteFrameImage *images;
     /*0x10*/ union AffineAnimCmd **affineAnims;
     /*0x14*/ void (*callback)(void*);
+};
+
+struct MonIconSpriteTemplate
+{
+    const struct OamData *oam;
+    const u8 *image;
+    const union AnimCmd *const *anims;
+    const union AffineAnimCmd *const *affineAnims;
+    void (*callback)(struct Sprite *);
+    u16 paletteTag;
 };
 
 struct Coords16
@@ -287,6 +304,17 @@ struct rbox
 	void * pixels;
 };
 
+struct WindowTemplate
+{
+    u8 bg;
+    u8 tilemapLeft;
+    u8 tilemapTop;
+    u8 width;
+    u8 height;
+    u8 paletteNum;
+    u16 baseBlock;
+};
+
 struct superstate
 {
 /*0x00*/	void(*callback1)(void);
@@ -329,7 +357,11 @@ struct HealLocation
 
 struct MySaveblock
 {
+#ifdef TRE_3X
+    u8 *malloc;      //0x00: aligned heap state, not a native special variable
+#else
 	u32 malloc; 	//0x00
+#endif
 	u8 task_id;     //0x04
     u8 boxId;       //0x05
 	u8 cursorPicId; //0x06
@@ -347,7 +379,7 @@ struct TextBuffer{
 };
 
 struct AbilityNums {
-    u16 nums[3];
+    u8 nums[3];
     u8 size_1;
 };
 
@@ -368,7 +400,7 @@ struct MyDatastruct
 	u16 species;		//0x12
 	u8 lvl;				//0x14
 	u8 nature;			//0x15
-    u8 abilityNumPos;   //0x16
+	u8 abilityNumPos;   //0x16
 	u8 happiness;		//0x17
 	u8 shiny;			//0x18
 	u8 sex;				//0x19
@@ -390,7 +422,7 @@ struct MyDatastruct
 	u16 species_2;		//0x32
 	u8 lvl_2;			//0x34
 	u8 nature_2;		//0x35
-    u8 abilityNumPos_2; //0x36
+	u8 abilityNumPos_2; //0x36
 	u8 happiness_2;		//0x37
 	u8 shiny_2;			//0x38
 	u8 sex_2;			//0x39
@@ -417,8 +449,8 @@ struct MyDatastruct
     u8 fontBit2;        //0x49
     u8 fontPage[2];     //0x4A
     u8 inputCursorIndex;//0x4C
-    struct AbilityNums abilityNums; //0x4E (aligned)
-    u8 field_space[0xAA];
+    struct AbilityNums abilityNums; //0x4D
+	u8 field_space[0xAF];
 	struct TextBuffer textBuffer; //0x100
 };
 
@@ -431,112 +463,9 @@ struct font
 
 struct Pokemon
 {
-/* 0x00 */  u32 personality;
-/* 0x04 */  u32 OTID;
-/* 0x08 */  u8 nickname[10];
-/* 0x12 */  u8 language;
-/* 0x13 */  u8 isBadEgg:1;
-            u8 hasSpecies:1;
-            u8 isEgg:1;
-            u8 unused:5;
-/* 0x14 */  u8 OT_name[7];
-/* 0x1B */  u8 markings;
-/* 0x1C */  u16 checksum;
-/* 0x1E */	u16 padding;
-/* 0x20 */	u8 enc_data[48];
-/* 0x50 */	u32 status;
-/* 0x54 */	u8 level;
-/* 0x55 */	u8 pokerus;
-/* 0x56 */	u16 curHp;
-/* 0x58 */	u16 maxHP;
-/* 0x5A */	u16 attack;
-/* 0x5C */	u16 defense;
-/* 0x5E */	u16 speed;
-/* 0x60 */	u16 spAttack;
-/* 0x62 */	u16 spDefense;
-};
-
-struct Pokemon2
-{
-	u32 personality;	//0x0
-	u32 otid;			//0x4
-	u8 nickname[10];	//0x8
-	u8 language;		//0x12
-	u8 sanity;			//0x13
-	u8 otname[7];       //0x14
-	u8 markings;
-	u16 backupSpecies;
-	u16 unused;
-//Substructure Growth
-    u16 species;
-    u16 item;
-    u32 experience;
-    u8 pp_bonuses;
-    u8 friendship;
-	u8 pokeball; //This is new
     u8 unknown;
-//Substructure Attacks
-    u16 moves[4];
-    u8 pp[4];
-//Substructure Condition
-    u8 hpEv;
-    u8 atkEv;
-    u8 defEv;
-    u8 spdEv;
-    u8 spAtkEv;
-    u8 spDefEv;
-    u8 coolness;
-    u8 beauty;
-    u8 cuteness;
-    u8 smartness;
-    u8 toughness;
-    u8 feel;
-//Substructure Misc
- /* 0x00 */ u8 pokerusDays : 4;
- /* 0x00 */ u8 pokerusStrain : 4;
- /* 0x01 */	u8 metLocation;
- /* 0x02 */ u16 metLevel:7;
- /* 0x02 */ u16 metGame:4;
- /* 0x03 */ u16 gigantamax:1;
- /* 0x03 */ u16 blank:3;
- /* 0x03 */ u16 otGender:1;
- /* 0x04 */ u32 hpIV:5;
- /* 0x04 */ u32 attackIV:5;
- /* 0x05 */ u32 defenseIV:5;
- /* 0x05 */ u32 speedIV:5;
- /* 0x05 */ u32 spAttackIV:5;
- /* 0x06 */ u32 spDefenseIV:5;
- /* 0x07 */ u32 isEgg:1;
- /* 0x07 */ u32 hiddenAbility:1;
- /* 0x08 */ u32 coolRibbon:3;
- /* 0x08 */ u32 beautyRibbon:3;
- /* 0x08 */ u32 cuteRibbon:3;
- /* 0x09 */ u32 smartRibbon:3;
- /* 0x09 */ u32 toughRibbon:3;
- /* 0x09 */ u32 championRibbon:1;
- /* 0x0A */ u32 winningRibbon:1;
- /* 0x0A */ u32 victoryRibbon:1;
- /* 0x0A */ u32 artistRibbon:1;
- /* 0x0A */ u32 effortRibbon:1;
- /* 0x0A */ u32 giftRibbon1:1;
- /* 0x0A */ u32 giftRibbon2:1;
- /* 0x0A */ u32 giftRibbon3:1;
- /* 0x0A */ u32 giftRibbon4:1;
- /* 0x0B */ u32 giftRibbon5:1;
- /* 0x0B */ u32 giftRibbon6:1;
- /* 0x0B */ u32 giftRibbon7:1;
- /* 0x0B */ u32 fatefulEncounter:4;
- /* 0x0B */ u32 obedient:1;
-	u32 condition;
-	u8 level;
-	u8 pokerus_timer;
-	u16 hp;
-	u16 maxHP;
-	u16 attack;
-	u16 defense;
-	u16 speed;
-	u16 spAttack;
-	u16 spDefense;
+
+
 };
 
 struct task
@@ -608,34 +537,7 @@ union DISPCNT_CON
 
 struct BaseStats
 {
- /* 0x00 */ u8 baseHP;
- /* 0x01 */ u8 baseAttack;
- /* 0x02 */ u8 baseDefense;
- /* 0x03 */ u8 baseSpeed;
- /* 0x04 */ u8 baseSpAttack;
- /* 0x05 */ u8 baseSpDefense;
- /* 0x06 */ u8 type1;
- /* 0x07 */ u8 type2;
- /* 0x08 */ u8 catchRate;
- /* 0x09 */ u8 expYield;
- /* 0x0A */ u16 evYield_HP:2;
- /* 0x0A */ u16 evYield_Attack:2;
- /* 0x0A */ u16 evYield_Defense:2;
- /* 0x0A */ u16 evYield_Speed:2;
- /* 0x0B */ u16 evYield_SpAttack:2;
- /* 0x0B */ u16 evYield_SpDefense:2;
- /* 0x0C */ u16 item1;
- /* 0x0E */ u16 item2;
- /* 0x10 */ u8 genderRatio;
- /* 0x11 */ u8 eggCycles;
- /* 0x12 */ u8 friendship;
- /* 0x13 */ u8 growthRate;
- /* 0x14 */ u8 eggGroup1;
- /* 0x15 */ u8 eggGroup2;
- /* 0x16 */ u8 abilities[2];
- /* 0x18 */ u8 safariZoneFleeRate;
- /* 0x19 */ u8 bodyColor : 7;
-            u8 noFlip : 1;
+ /* 0x00 */ u8 unknown;
 };
 
 struct MapHeader
@@ -793,7 +695,6 @@ struct ListQuantityLimit
     u32 pokemonCount;
     u32 moveCount;
     u32 itemCount;
-	u8 padding[4];
 };
 
 struct NameLengthConfig
@@ -803,6 +704,15 @@ struct NameLengthConfig
     u8 itemNameLength;
     u8 abilityNameLength;
 };
+
+struct DataSizeConfig
+{
+    u8 monDataSize;
+    u8 speciesDataSize;
+    u8 moveDataSize;
+    u8 moveDataDiff;
+};
+
 
 
 

@@ -28,6 +28,6 @@ BX_R3:
 CheaterScript:
 script_adress:
 .byte 0x97,01,0x23
-.word main_func+1
+.word MenuMode_StartCheater+1
 .byte 0x02
 

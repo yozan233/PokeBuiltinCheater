@@ -2,10 +2,6 @@
 #include "header/sprite.h"
 
 extern struct Sprite *getSprite(u8 id);
-#ifndef EMERALD
-extern const u8 mouse_tile[];
-extern const u8 mouse_pal[];
-#endif
 
 static const union AnimCmd sAnim_MonPic_0[] =
 {
@@ -54,8 +50,8 @@ u8 CreateNormalSprite(s16 x, s16 y){
 }
 
 void CreateSprites(){
-    LoadMonIconPalettes();
-
+//    u32* gMonIconPaletteTable = (u32 *) gMonIconPaletteTablePtr[0];
+//    CpuSet((void *) gMonIconPaletteTable[0], GetOBJPaletteMem(0x10), 16 * 3);
     u8 curId = CreateNormalSprite(0x2E,0x4C);
     mySav->cursorPicId = curId;
     struct Sprite *sprite = getSprite(curId);
@@ -72,6 +68,14 @@ void CreateSprites(){
     sprite->oam.size = SPRITE_SIZE(64x64);
     sprite->oam.mosaic = TRUE;
 
+//    u8 monIconId = CreateNormalSprite(0x1A,0x4);
+//    mySav->monIconId = monIconId;
+//    sprite = getSprite(monIconId);
+//    sprite->oam.tileNum = 32;
+//    sprite->oam.size = SPRITE_SIZE(32x32);
+//    sprite->oam.mosaic = TRUE;
+//    sprite->callback = (void *) MonIconSpriteCallback;
+
     #ifndef RUBY_SAPPHIRE
     u8 itemPicId = CreateNormalSprite(0x70,0x28);
     mySav->itemPicId = itemPicId;
@@ -82,24 +86,21 @@ void CreateSprites(){
     sprite->oam.mosaic = TRUE;
     #endif
 
-    #ifdef EMERALD
-    LZ77UnCompVram(sCursor_Gfx, (void *) cursorTilesArm);
-    LoadPalette(gFrontierPassCursor_Pal,0x1C0,0x20);
-    #else
-    CpuSet(&mouse_tile,cursorTilesArm,0x40);
-    LoadPalette(&mouse_pal,0x1C0,0x20);
-    #endif
+
+
 
 }
 
 u8 CreateMyMonIcon(u16 species){
     u8 spriteId = CreateMonIcon(species,SpriteCB_MonIcon,32,12,4,0,0);
 
+#ifndef TRE_3X
     u32 monIconPaletteIndices = gMonIconPaletteIndicesPtr[0];
     u32 monIconPaletteIndex = ((u8*)(myTempData->species+monIconPaletteIndices))[0];
 
     struct Sprite *sprite = getSprite(spriteId);
     sprite->oam.paletteNum = monIconPaletteIndex;
+#endif
 
     return spriteId;
 }

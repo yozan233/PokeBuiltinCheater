@@ -1,98 +1,159 @@
 # PokeBuiltinCheater
 
-面向第三世代 GBA 宝可梦 ROM 的内置修改器。
+面向第三世代 GBA 宝可梦重编译 ROM 的内置修改器。将修改器编译并注入指定 ROM，生成可在游戏内打开修改器的 GBA 副本。
 
-支持绿宝石、火红、红宝石三个构建目标。修改器包含精灵属性、招式、背包道具、姓名输入及其它辅助功能；实际可用功能与游戏版本及 ROM 改动有关。
+- 支持宝可梦属性、性格、特性、招式、个体值、努力值及姓名编辑。
+- 提供背包道具修改、图鉴升级、穿墙等辅助功能，实际可用功能取决于目标 ROM。
+- 支持中英文界面、对应的文字布局和姓名键盘，默认英文。
+- 自动寻找 ROM 中的空闲区域，支持菜单入口和道具入口。
 
-![修改器界面](screenshot.png)
+![修改器界面（中文示例）](screenshot.png)
 
 ## 构建环境
 
 - Python 3.9 或更高版本。
-- Windows：使用项目内的 `tools/`，无需安装 GNU Make 或 MSYS2，也无需修改系统 `PATH`。工具目录应包含：
-  - `tools/devkitARM/`（完整工具链）
-  - `tools/armips/armips.exe`
-- Windows 的 armips 需要 Microsoft Visual C++ 运行库（msvcp140.dll、vcruntime140.dll）。
+- Windows：使用 `tools/` 子模块提供的工具链，无需安装 GNU Make 或 MSYS2，也无需修改系统 `PATH`。
 - 其他系统：在 `PATH` 中提供 `arm-none-eabi-gcc`、`arm-none-eabi-as`、`arm-none-eabi-ld` 和 `armips`。
-- 通过 `python build.py` 构建。脚本会先生成编译所需的文本资源和地址配置。
 
-Windows 工具链作为 `gba-build-toolchain` 子模块挂载在 `tools/`。克隆时使用 `git clone --recurse-submodules`，已有工作区可执行 `git submodule update --init`。子模块使用同一 GitHub 账号下的相对地址；克隆时需要有工具仓库的读取权限。
+Windows 工具目录应包含 `tools/devkitARM/` 和 `tools/armips/armips.exe`。若 armips 提示缺少 `msvcp140.dll` 或 `vcruntime140.dll`，需安装 Microsoft Visual C++ x64 运行库。
 
-在项目根目录放入对应的原始 ROM，再执行构建命令。文件名使用小写：`bpee0.gba`、`bpre0.gba`、`axve0.gba`。构建单个目标只需提供对应的 ROM；构建全部目标需准备这三个文件。
+## 快速开始
 
-## 构建命令
-
-```shell
-# 全部三个中文目标
-python build.py all
-
-# 绿宝石（默认目标）
-python build.py
-python build.py bpee0
-
-# 火红
-python build.py bpre0
-
-# 红宝石
-python build.py axve0
-```
-
-默认修改开始菜单的【退出】项。增加 `--item` 可切换为修改道具的场外使用效果：
+克隆项目及工具链子模块：
 
 ```shell
-# 绿宝石：使用指定道具打开修改器
-python build.py bpee0 --item
-
-# 全部三个目标使用道具模式
-python build.py all --item
+git clone --recurse-submodules https://github.com/yozan233/PokeBuiltinCheater.git
+cd PokeBuiltinCheater
 ```
 
-道具设置直接修改 build.py 顶部常量：
+已有工作区可执行 `git submodule update --init`。工具链使用同一 GitHub 账号下的相对仓库地址，克隆时需能访问该仓库。
 
-- `ITEM_ID = 13`：被替换的道具编号，默认为伤药，使用目标 ROM 的编号。
-- `ITEM_AS_KEY_ITEM = False`：是否改放重要道具口袋；True 时火红使用口袋 2，绿宝石、红宝石使用口袋 5。
+将对应的原始 ROM 放入项目根目录，文件名见下方版本表。例如，将 `PkmnTeamRocket-3.1-rev1.gba` 放入根目录后执行：
 
-道具模式下，选定的道具会被设为可在场外使用。使用该道具后，通过原游戏函数关闭背包并返回地图，再执行包含淡出的修改器脚本，销毁道具任务并打开修改器。该模式保留原【退出】菜单项，不消耗所用道具，不修改战斗中的道具效果，也不改写新游戏 PC 初始道具；已有存档需自行持有该道具。从普通口袋改为重要道具时，应在游戏中重新取得道具，以放入正确口袋。
+```shell
+python build.py tre_310_rev1
+```
 
-输入和输出文件均位于项目根目录：
+成功后生成 `tre_310_rev1_cheater.gba` 和 `tre_310_rev1_cheater.map`。
 
-| 目标 | 输入 ROM | GBA 副本 | 链接映射文件 |
-| --- | --- | --- | --- |
-| BPEE0（绿宝石） | `bpee0.gba` | `bpee0_cheater.gba` | `bpee0_cheater.map` |
-| BPRE0（火红） | `bpre0.gba` | `bpre0_cheater.gba` | `bpre0_cheater.map` |
-| AXVE0（红宝石） | `axve0.gba` | `axve0_cheater.gba` | `axve0_cheater.map` |
+每次构建必须指定一个目标，目标名不区分大小写。不带目标参数时显示用法并报错。
 
-构建时会复制输入 ROM，在副本的 `0x08F20000` 地址（文件偏移 `0x00F20000`）写入修改器代码，不修改输入 ROM。可在 `build.py` 中调整 `INSERT_ADDRESS`；调整前需确认目标 ROM 在该位置有足够的空闲空间。
+## 支持的 ROM 版本
 
-默认菜单模式会将开始菜单原有的【退出】项替换为【作弊】，点击后通过 exit_asm 关闭原菜单并打开修改器，同时更新菜单淡出判断中的回调指针。按 B 或 START 关闭开始菜单的原有操作不变。两种模式使用相同的输出文件名，后一次构建会覆盖该目标的前一次输出。
+| 构建目标 | 输入 ROM 文件名 | 可用入口 |
+| --- | --- | --- |
+| `CHUAN_SHUO_1585` | `传说绿宝石1.5.8.5.gba` | 道具 |
+| `TRE_210` | `西班牙火箭队一至五周目汉化版 汉化by兔砸博士.gba` | 菜单 / 道具 |
+| `CHUAN_SHUO_1668` | `传说绿宝石1.6.6.8.9.1.gba` | 道具 |
+| `TRE_301` | `PkmnTeamRocket-3.0.1.gba` | 菜单 / 道具 |
+| `TRE_304` | `PkmnTeamRocket-3.0.4.gba` | 菜单 / 道具 |
+| `TRE_305` | `PkmnTeamRocket-3.0.5.gba` | 菜单 / 道具 |
+| `TRE_306` | `PkmnTeamRocket-3.0.6.gba` | 菜单 / 道具 |
+| `TRE_307` | `PkmnTeamRocket-3.0.7.gba` | 菜单 / 道具 |
+| `TRE_308` | `PkmnTeamRocket-3.0.8.gba` | 菜单 / 道具 |
+| `TRE_309` | `PkmnTeamRocket-3.0.9.gba` | 菜单 / 道具 |
+| `TRE_310` | `PkmnTeamRocket-3.1.gba` | 菜单 / 道具 |
+| `TRE_310_REV1` | `PkmnTeamRocket-3.1-rev1.gba` | 菜单 / 道具 |
 
-rom_offsets.json 中的 menu_hook 配置菜单项相对 sStartMenuItems 的偏移，以及淡出判断指针相对 HandleStartMenuInput 的偏移。菜单模式会先检查输入 ROM 中这两处原回调指针是否与 StartMenuExitCallback 匹配；道具模式则通过 gItemsPtr 读取道具表并检查所选条目的编号，两种模式均在不匹配时停止并报错。适配其它 ROM 时，需同时核对菜单挂接位置、道具结构和其它符号地址。
+输入文件名由 [rom_offsets.json](rom_offsets.json) 的 `input_rom` 字段指定。表中列出已配置的适配目标，不代表每个版本的全部功能、入口和语言均经过实测。
 
-两种模式均会在 PlayerNotOnBikeMoving + 0x0C 写入跳转到 Chuan 的穿墙钩子。开启穿墙并确认后，步行碰撞检查通过该钩子跳过碰撞；关闭时调用原碰撞函数，随后返回 PlayerNotOnBikeMoving + 0x14。构建前会检查此处的原始碰撞调用目标及结果转换指令，不匹配时停止并报错。该钩子沿用原项目的步行穿墙范围。
+`TRE_310` 与 `TRE_310_REV1` 使用独立配置。rev1 按提供的 ROM 文件名区分，其菜单、Diploma 背景和性格表地址与原 3.1 不同。相同版本号的 ROM 也可能存在数据布局差异，不能仅通过重命名文件套用配置。
 
-## 源码与配置
+## 语言选择
 
-- src/：修改器逻辑、界面、输入和资源。
-- src/resource_text.json：公共中文文本、各版本文本和版本号；字符串使用 charmap.txt 编码，$ 表示结束符。
-- src/resource.c：资源表、作者文字和界面数据；作者文字以普通游戏字符编码保存。
-- charmap.txt：字符编码与控制符映射。中文版本的姓名键盘仍支持输入英文字母和数字。
-- rom_offsets.json：各目标的 ROM 符号地址、Thumb 属性、编译宏和菜单挂接偏移；适配其它 ROM 时需核对这些地址。
-- build.py：构建入口，生成文本资源，直接调用 ARM 编译器、汇编器、链接器和 armips，生成 GBA 副本及链接映射文件。
-- build_text.py：按 `charmap.txt` 将 JSON 文本转换为 `build/resource_text.c`。
-- `build_sources.ini`：在 `[sources]` 段通过 `名称 = 路径` 添加或删除源码。路径相对于项目根目录，条目顺序也是链接顺序。支持 `;` 和 `#` 注释。`build/resource_text.c` 由脚本自动生成，请保留该条目；源码文件名不能重复。
-- src/linker.lsc：链接配置。注入代码的地址由 build.py 中的 INSERT_ADDRESS 决定；ROM 区域仍从 `0x08000000` 开始；链接映射文件中，修改器代码从注入地址开始，原游戏符号保留各自的 ROM 地址。
+修改 [build.py](build.py) 顶部配置：
 
-`rom_offsets.ld`、`insert.asm` 和其他中间文件都生成在 `build/`。armips 成功后，脚本才会将 GBA 副本和链接映射文件放到项目根目录。
+```python
+ENGLISH_RESOURCE = True
+```
 
-## 清理
+| 配置值 | 界面与输入 |
+| --- | --- |
+| `True`（默认） | 定义 `ENGLISH_RESOURCE` 编译宏，使用英文文本、布局及英文字母和数字键盘 |
+| `False` | 不定义该宏，使用中文文本、布局，保留中文选字、首字母翻页及英文输入 |
+
+构建脚本同步选择文本资源和编译宏。宝可梦、招式、道具等游戏名称仍从输入 ROM 读取，界面语言设置不会翻译这些名称。
+
+两种语言使用相同的构建命令和输出文件名，切换语言后重新构建会覆盖上次输出。
+
+## 游戏内入口
+
+### 菜单入口
+
+不加 `--item` 时，将游戏菜单的【退出】项替换为【CHEAT】或【作弊】：
+
+```shell
+python build.py tre_310
+python build.py tre_310_rev1
+python build.py tre_210
+```
+
+### 道具入口
+
+加上 `--item`，通过指定道具的场外使用效果打开修改器：
+
+```shell
+python build.py tre_310_rev1 --item
+python build.py chuan_shuo_1585 --item
+python build.py chuan_shuo_1668 --item
+```
+
+`CHUAN_SHUO_1585` 和 `CHUAN_SHUO_1668` 尚无菜单映射，必须使用 `--item`。
+
+道具配置同样位于 `build.py` 顶部：
+
+| 配置 | 默认值 | 含义 |
+| --- | --- | --- |
+| `ITEM_ID` | `None` | 使用目标配置的 `NEW_GAME_ITEM`；填写编号可指定被替换的道具 |
+| `ITEM_AS_KEY_ITEM` | `False` | 改为 `True` 时，将该道具放入重要道具口袋 |
+
+使用该道具会关闭背包、返回地图并打开修改器，道具不会消耗。已有存档需自行持有对应道具；修改口袋类型后，应重新取得该道具。战斗效果和新游戏 PC 初始道具保持原有设置。
+
+## 输出与清理
+
+输出位于项目根目录，名称为小写目标名加 `_cheater.gba`，同时生成同名 `.map` 链接映射文件。菜单入口、道具入口和两种语言共用输出名，再次构建会覆盖同一目标的旧输出。
+
+构建根据实际链接大小寻找连续填充 `0xFF`、四字节对齐的空闲区，并按最终地址重新链接和检查空间。没有足够空间时停止并报错；终端会显示选中的 ROM 地址和文件偏移。`INSERT_ADDRESS` 仅用于首次链接估算尺寸。
+
+中间文件保存在 `build/`，包括文本资源、`rom_offsets.ld` 和 `insert.asm`。构建完成后输出修改后的 ROM 副本，原始输入 ROM 不会被改写。
 
 ```shell
 python build.py clean
 ```
 
-清理 `build/` 和上表列出的三个目标的输出文件，保留输入 ROM、存档和其他文件。
+此命令删除 `build/`，以及**所有已配置目标**在根目录下的 `_cheater.gba` 和 `.map` 输出；保留输入 ROM、存档和其他文件。
 
-## 发布说明
+## 源码与配置
 
-源码仓库不附带游戏 ROM、存档或构建产物；构建工具由独立子模块提供。
+| 路径 | 用途 |
+| --- | --- |
+| [src/](src/) | 修改器逻辑、界面、输入及资源 |
+| [src/header/tre_3x.h](src/header/tre_3x.h) | TRE 3.x 表结构适配，相关头文件提供字段与运行时适配 |
+| [src/resource_text.json](src/resource_text.json) | `zh`、`en` 文本及目标别名 |
+| [src/resource.c](src/resource.c) | 资源表、作者文字及数据尺寸、名称长度配置 |
+| [charmap.txt](charmap.txt) | 字符编码和控制符；文本中的 `$` 表示结束符 |
+| [rom_offsets.json](rom_offsets.json) | 输入文件名、ROM 符号地址、Thumb 属性、编译宏和布局标量 |
+| [build.py](build.py) | 构建入口、ROM 检查、空闲区选择及钩子注入 |
+| [build_text.py](build_text.py) | 文本资源生成，支持 `--language en/zh`，默认 `en` |
+| [build_sources.ini](build_sources.ini) | 源码清单，条目顺序也是链接顺序 |
+| [src/linker.lsc](src/linker.lsc) | 链接配置，接收自动选择的注入地址 |
+| [tools/](tools/) | 独立的 Windows 构建工具链子模块 |
 
+`build_sources.ini` 统一使用 `[sources]`，条目写成 `名称 = 路径`，支持 `;` 和 `#` 注释。源码文件名不能重复；`build/resource_text.c` 是构建时生成并参与链接的文本资源。
+
+## 兼容性说明
+
+适配新 ROM 时需要核对原生函数、指针槽、数据结构和钩子位置。菜单模式检查原生退出回调，道具模式读取原生道具表，穿墙钩子检查被覆盖的指令；这些检查用于发现部分布局差异，不能替代游戏内验证。
+
+- 宝可梦数据尺寸分别为 `CHUAN_SHUO_1585` 的 `0x54`、`CHUAN_SHUO_1668` 的 `0x50`、TRE 3.x 的 `0x64`；`TRE_210` 沿用 `0x64` 配置。
+- TRE 3.x 使用种族 `0xA8`、招式 `0x3C` 的记录尺寸，种族、招式、道具名称长度分别为 13、29、20；其他版本保留各自布局。
+- TRE 病毒字段仍有兼容限制；捕获地点界面和背包容量保留 8 位处理。
+- 穿墙标志借用原生字符串缓冲区中的字节，仍需结合目标 ROM 验证。
+
+建议使用存档副本检查菜单或道具进入与退出、属性和道具修改、姓名输入、图像显示及穿墙功能。
+
+## 分发范围
+
+仓库发布源码及构建配置，游戏 ROM、存档和构建产物由使用者自行准备或生成。发布文件应从 Git 跟踪内容整理，避免将本地 ROM、存档、缓存和开发工具运行文件一起打包。
+
+本仓库目前未提供项目级许可证。第三方代码、图像素材和工具链的来源及再分发授权需分别确认，工具链由独立子模块提供。

@@ -33,10 +33,11 @@ extern void PrintSmallText(u8 x, u8 y, u8 *str);
 extern void DeleteWord();
 extern bool8 validAttackName(u16 attackNum);
 extern bool8 validMonSpeciesNameValid(u16 species);
-extern u32 GetMonData(struct Pokemon* poke_address, u8 request);
+extern u32 GetMonData(struct Pokemon* poke_address, u8 request, const void* data);
 void loadRepelStepCount();
 void EggHatchNow();
 void pause();
+struct ItemSlot *getKeyItemSlot();
 
 const u8 ivevMap[] = {0,0,3,1,4,2,5};
 
@@ -167,10 +168,11 @@ bool8 checkMonNameAndSpecies(){
 bool8 MonRenameBySpecies(){
 	u8 *speciesName = (u8 *) getMonSpeciesName(myTempData->attackBuffer);
 	struct Pokemon* party = getCurrentPlayerParty();
-	u8 *nickName = party->nickname;
-	for (u32 n = 0; n < 0xB; n++){
+	u8 nickName[11];
+	for (u32 n = 0; n < 11; n++){
 		nickName[n] = speciesName[n];
 	}
+    SetMonData(party,ATTR_NAME,nickName);
 }
 /**
  * 设置图鉴flag
@@ -228,19 +230,20 @@ void RefreshCurrentPage(){
 }
 
 u16 GetPenWuMax(){
-    void *fun = ItemUseOutOfBattle_Repel;
-    #ifdef FIRE_RED_LEAF_GREEN
-    fun += 0xC;
-    #else
-    fun += 0xE;
-    #endif
-	u8 penWuFlag = ((u8 *)(fun))[0];
-	if(penWuFlag == 6){
-		return 0xFF;
-	}
-	else{
-		return 0xFFFF;
-	}
+//    void *fun = ItemUseOutOfBattle_Repel;
+//    #ifdef FIRE_RED_LEAF_GREEN
+//    fun += 0xC;
+//    #else
+//    fun += 0xE;
+//    #endif
+//	u8 penWuFlag = ((u8 *)(fun))[0];
+//	if(penWuFlag == 6){
+//		return 0xFF;
+//	}
+//	else{
+//		return 0xFFFF;
+//	}
+    return 0xFFFF;
 }
 
 void loadRepelStepCount(){
@@ -275,13 +278,13 @@ void reLoadPid(){
 }
 
 void SetMonNikename(){
-	CpuSet(&myTempData->textBuffer.newName,&getCurrentPlayerParty()->nickname,5);
+    SetMonData(getCurrentPlayerParty(),ATTR_NAME,&myTempData->textBuffer.newName);
 }
 
 void SetCurrentMonLevel(u8 lvl){
-	struct Pokemon* temp = Alloc(MON_DATA_SIZE);
+	struct Pokemon* temp = Alloc(gDataSizeConfig.monDataSize);
     CreateMon(temp,myTempData->species, lvl, 0, 0, 0, 0, 0);
-    u32 exp = GetMonData(temp,ATTR_EXP);
+    u32 exp = GetMonData(temp,ATTR_EXP,0);
     setCurrentMonData(ATTR_EXP,exp);
     Free(temp);
 }
@@ -309,21 +312,31 @@ void shiye(){
 void set_bingdu(){
     myTempData->Num = 0xF;
     u8 partyMax = gPlayerPartyCount[0];
+    int playerParty = gPlayerParty;
+    u8 monDataSize = gDataSizeConfig.monDataSize;
     for (u8 i=0;i<partyMax;i++){
-		SetMonData(&gPlayerParty[i],ATTR_POKERUS,&myTempData->Num);
+		SetMonData(playerParty+i*monDataSize,ATTR_POKERUS,&myTempData->Num);
     }
 }
 
 void DelLastKeyitem(){
-	struct BagPocket *keyitemsPocket = &gBagPockets[KEYITEMS_POCKET];
-	u16 n = 0;
-	while (n < keyitemsPocket->capacity){
-		if (keyitemsPocket->itemSlots[n].itemId == 0)
-			break;
-		n++;
-	}
+    struct ItemSlot *itemSlots = getKeyItemSlot();
+    u16 pos = 0;
+    u16 lastItem = 0;
+    while (1) {
+        u16 item = itemSlots[pos].itemId;
+        if (item == 0)
+            break;
+        lastItem = item;
+        pos++;
+    }
 
-    ClearItemSlots(&keyitemsPocket->itemSlots[n-1],1);
+//    ClearItemSlots(&itemSlots[pos-1],1);
+    RemoveBagItem(lastItem,1);
+}
+
+struct ItemSlot *getKeyItemSlot(){
+    asm("push {lr}\nldr r0, =gBagPockets\nadd r0, #0x1C\nldr r0, [r0]\npop {pc}\n.pool");
 }
 
 void pause(){
@@ -369,28 +382,20 @@ u32 getIvOrEvSum(){
 }
 
 void SetAbilitySelect(bool8 isAdd){
-    if(myTempData->abilityNums.size_1 <= 1)
-        return;
-    u8 pos = myTempData->abilityNumPos;
+    u8 abilityNum = myTempData->abilityNumPos;
     if (isAdd){
-        while(1){
-            pos++;
-            if(pos > 2)
-                pos = 0;
-            if(myTempData->abilityNums.nums[pos] != 0)
-                break;
+        if (abilityNum < myTempData->abilityNums.size_1){
+            myTempData->abilityNumPos++;
+        } else{
+            myTempData->abilityNumPos = 0;
         }
     } else{
-        while(1){
-            if(pos == 0)
-                pos = 2;
-            else
-                pos--;
-            if(myTempData->abilityNums.nums[pos] != 0)
-                break;
+        if (abilityNum == 0){
+            myTempData->abilityNumPos = myTempData->abilityNums.size_1;
+        } else{
+            myTempData->abilityNumPos--;
         }
     }
-    myTempData->abilityNumPos = pos;
 }
 
 /**
@@ -408,33 +413,13 @@ void OnSureClick(){
         if (myTempData->lvl != myTempData->lvl_2){
             SetCurrentMonLevel(myTempData->lvl);
         }
-        struct Pokemon* party = getCurrentPlayerParty();
-        //party->padding = 0;
+//        struct Pokemon* party = getCurrentPlayerParty();
+//        party->padding = 0;
+        setCurrentMonData(ATTR_ABILITY_BIT,myTempData->abilityNums.nums[myTempData->abilityNumPos]);
         setCurrentMonData(ATTR_HAPPINESS,myTempData->happiness);
-
-        #ifdef FIRE_RED_LEAF_GREEN
-        bool8 abilityPid = FALSE;
-        if(HasCfruGetAbilityName()){
-            if(myTempData->abilityNumPos == 2){
-                ((struct Pokemon2*)party)->hiddenAbility = TRUE;
-            }
-            else{
-                ((struct Pokemon2*)party)->hiddenAbility = FALSE;
-                abilityPid = (myTempData->PID & 1) != myTempData->abilityNumPos;
-            }
-        }
-        else
-        #endif
-        {
-            setCurrentMonData(ATTR_ABILITY_BIT,myTempData->abilityNumPos);
-        }
-
         if(myTempData->nature != myTempData->nature_2
             || myTempData->shiny != myTempData->shiny_2
             || myTempData->sex != myTempData->sex_2
-            #ifdef FIRE_RED_LEAF_GREEN
-            || abilityPid
-            #endif
         ){
             ChangePid(myTempData->nature,myTempData->sex,myTempData->shiny);
         }
@@ -500,9 +485,13 @@ void OnSureClick(){
             u32 r = GiveMonToPlayer(getCurrentPlayerParty());
             if (r != MON_CANT_GIVE)
             {
+                #ifdef ENGLISH_RESOURCE
+                PrintSmallText(26, 100, text_table[r == 1 ? TEXT_SEND_TO_PC : TEXT_COPY_SUCCESS]);
+                #else
                 PrintSmallText(26, 100, text_table[TEXT_COPY_SUCCESS]);
                 if (r == 1)
                     PrintSmallText(66, 100, text_table[TEXT_SEND_TO_PC]);
+                #endif
             }
             else
             {
@@ -520,15 +509,25 @@ void OnSureClick(){
             #endif
             BeginNormalPaletteFade(-1, 0, 0, 0x10, 0);
             HealPlayerParty();
+#ifdef TRE_3X
+            struct HealLocation *location = GetHealLocation(myTempData->selectedflightPoint);
+            FreeAllWindowBuffers();
+            Tre3ReleaseRuntime();
+#else
             DestroyTask(mySav->task_id);
             #ifndef RUBY_SAPPHIRE
             FreeAllWindowBuffers();
             #endif
             Free(*malloc_pointer_loc);
             struct HealLocation *location = GetHealLocation(myTempData->selectedflightPoint);
+#endif
             SetWarpDestination(location->group, location->map, -1, location->x, location->y);
             DoWarp();
             ResetInitialPlayerAvatarState();
+#ifdef TRE_3X
+            /* Runtime is gone; do not fall through to mouse_wait(). */
+            return;
+#endif
         }
     }
     break;
@@ -547,7 +546,8 @@ void OnSureClick(){
         RefreshCurrentMonData();
     }break;
     case PAGE_MOVES:
-        setCurrentMonData(myTempData->attackSelect + 0xD, myTempData->attackBuffer);
+//        setCurrentMonData(myTempData->attackSelect + 0xD, myTempData->attackBuffer);
+        SetMonMoveSlot(getCurrentPlayerParty(), myTempData->attackBuffer, myTempData->attackSelect);
         UpdateCurrentPageText();
         break;
     case PAGE_SPECIE:{
@@ -628,7 +628,7 @@ void EggHatchNow(){
     u8 eggLvl = 5;
     CreateMon(getCurrentPlayerParty(), spe, eggLvl, 32, 1, Random() | (Random() << 0x10), 0, myTempData->TID);
     myTempData->Num = 0;
-    SetMonData(getCurrentPlayerParty(), 0x24, &myTempData->Num);
+    SetMonData(getCurrentPlayerParty(), ATTR_CATCH_LVL, &myTempData->Num);
     if(myTempData->page != PAGE_POKE_INFO)
         initMonTempData();
     InitCurrentPage();

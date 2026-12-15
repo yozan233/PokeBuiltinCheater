@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从 src/resource_text.json 生成 build/resource_text.c。"""
+"""从 src/resource_text.json 生成中英文 build/resource_text.c，默认英文。"""
 
 from __future__ import annotations
 
@@ -16,7 +16,11 @@ CHARMAP_PATH = ROOT / "charmap.txt"
 DEFAULT_INPUT_PATH = ROOT / "src" / "resource_text.json"
 DEFAULT_OUTPUT_PATH = ROOT / "build" / "resource_text.c"
 
-SUPPORTED_VERSIONS = {"BPEE0", "BPRE0", "AXVE0"}
+SUPPORTED_VERSIONS = {
+    "CHUAN_SHUO_1585", "TRE_210", "CHUAN_SHUO_1668",
+    "TRE_301", "TRE_304", "TRE_305", "TRE_306",
+    "TRE_307", "TRE_308", "TRE_309", "TRE_310", "TRE_310_REV1",
+}
 
 RESOURCE_ORDER = (
     "textButtonPrompt1",
@@ -168,19 +172,25 @@ def encode_resource(
 def collect_resources(
     config: dict[str, Any],
     version: str,
+    language: str,
 ) -> dict[str, Any]:
+    aliases = require_object(config.get("aliases", {}), "aliases")
+    version = aliases.get(version, version)
+    if not isinstance(version, str):
+        raise ValueError("text resource alias must name a version")
     version_texts = require_object(config.get("textVersion"), "textVersion")
     version_text = version_texts.get(version)
     if not isinstance(version_text, str):
         raise ValueError(f"textVersion.{version} must be a string")
 
-    versions = require_object(config.get("versions"), "versions")
+    language_config = require_object(config.get(language), language)
+    projects = require_object(language_config.get("projects"), f"{language}.projects")
     sections = (
         ("textVersion", {"textVersion": version_text}),
-        ("common", require_object(config.get("common"), "common")),
+        (f"{language}.common", require_object(language_config.get("common"), f"{language}.common")),
         (
-            f"versions.{version}",
-            require_object(versions.get(version), f"versions.{version}"),
+            f"{language}.projects.{version}",
+            require_object(projects.get(version), f"{language}.projects.{version}"),
         ),
     )
 
@@ -225,15 +235,16 @@ def generate(
     version: str,
     input_path: Path,
     output_path: Path,
+    language: str,
 ) -> None:
     mapping = load_charmap(CHARMAP_PATH)
     config = load_text_config(input_path)
-    resources = collect_resources(config, version)
+    resources = collect_resources(config, version, language)
 
     blocks = [
         "typedef unsigned char u8;",
         "",
-        f"// 由 build_text.py 为 {version} 自动生成（中文），请勿手动修改。",
+        f"// 由 build_text.py 为 {version} 自动生成（{language}），请勿手动修改。",
         "",
     ]
     for name in RESOURCE_ORDER:
@@ -251,6 +262,7 @@ def resolve_path(path_text: str) -> Path:
 def create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", required=True, choices=sorted(SUPPORTED_VERSIONS))
+    parser.add_argument("--language", choices=("en", "zh"), default="en")
     parser.add_argument("--input", default=str(DEFAULT_INPUT_PATH))
     parser.add_argument("--output", default=str(DEFAULT_OUTPUT_PATH))
     return parser
@@ -263,6 +275,7 @@ def main() -> int:
             args.version,
             resolve_path(args.input),
             resolve_path(args.output),
+            args.language,
         )
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)

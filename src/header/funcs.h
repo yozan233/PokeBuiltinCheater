@@ -1,7 +1,13 @@
 #include "structs.h"
 void SetMainCallback2(void(*func));
+#ifdef TRE_3X
+/* Native TRE allocators also accept a nullable source-location pointer. */
+void *AllocZeroed(u32 size, const char *location);
+void *Alloc(u32 size, const char *location);
+#else
 void * AllocZeroed(u32 size);
 void * Alloc(u32 size);
+#endif
 void Free(void *);
 void PlaySE(u16 soundID);
 void GetMapName(u8 *dest, u16 regionMapId, u16 padLength);
@@ -10,9 +16,18 @@ u32 umodsi3(u32 numerator, u32 denumerator);
 u8 AddBagItem(u16 item, u16 num);
 //080B3964
 void RtcInitLocalTimeOffset(s32 hour, s32 minute);
+#ifdef TRE_3X
+/* Native TRE uses Random32; the legacy 16-bit result is adapted in func_proxy.c. */
+u32 Random(void);
+#else
 u16 Random(void);
+#endif
 void CreateMon(struct Pokemon* poke, u16 species, u8 lvl, u8 IVs, u8 pid_set, u32 PiD, u8 tid_set, u32 TiD);
+u32 GetMonData(struct Pokemon* poke_address, u8 request, const void* data);
 void SetMonData(struct Pokemon* poke_address, u8 request, const void* new_value);
+/* Copy source attributes, retaining destination PID/TID. TRE rejects invalid
+ * source checksums without modifying either Pokemon. */
+bool8 CopyMonData(struct Pokemon *dest, struct Pokemon *src);
 void CalculateMonStats(struct Pokemon* poke_address);
 
 void EnableNationalPokedex(void);
@@ -51,8 +66,8 @@ void AddTextPrinterParameterized3(u8 foo, u8 font, u8 x_in_pixel_inbox, u8 y_in_
 void PutWindowTilemap(u8 rbox_id);
 void FillWindowPixelBuffer(u8 rbox_id,u8 filler);
 void LoadBgTiles(u8 bgid, u8 *src, u16 size, u16 offset);
-void DrawStdFrameWithCustomTileAndPalette(u8 rbox_id, u8 unk, u16 char_name, u8 pal);
-u8 AddWindow(struct rbox_short *);
+void DrawStdFrameWithCustomTileAndPalette(u8 windowId, bool8 copyToVram, u16 baseTileNum, u8 paletteNum);
+u8 AddWindow(void *);
 u8 *ConvertIntToDecimalStringN(u8 *dest, u32 value, u8 mode, u8 charlength);
 u8 *ConvertIntToHexStringN(u8 *dest, u32 value, u8 mode, u8 n);
 u8 *StringCopy(u8 *dest, u8 *src);
@@ -79,12 +94,11 @@ extern void ItemUseOutOfBattle_Repel(u8 taskId);
 extern const struct HealLocation *GetHealLocation(u32 index);
 extern void DoWarp(void);
 extern void ResetInitialPlayerAvatarState(void);
+/* TRE_3X defines these Box helpers in sys_function.c; other versions use ROM
+ * symbols. Checksum expects decrypted data, and XOR uses the current PID/TID. */
 extern void DecryptBoxMon(void *boxMon);
 extern void EncryptBoxMon(void *boxMon);
 extern u16 CalculateBoxMonChecksum(void *boxMon);
-extern u8 CreateMonIcon(u16 species, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority, u32 personality, bool32 handleDeoxys);
-extern void SpriteCB_MonIcon(struct Sprite *sprite);
-extern void DestroySprite(struct Sprite *sprite);
 
 extern void Text_LoadWindowTemplate(const void *winConfig);
 extern void InitMenuWindow(const void *winConfig);
@@ -95,19 +109,37 @@ extern void Menu_BlankWindowRect(u8 left, u8 top, u8 right, u8 bottom);
 extern void Menu_EraseWindowRect(u8 left, u8 top, u8 right, u8 bottom);
 extern void ExpandBattleTextBuffPlaceholders(const u8 *src, u8 *dst);
 extern u8 ItemIdToBallId(u16 ballItem);
-extern u16 GetAbilityBySpecies(u16 species, u8 abilityNum);
-extern u16 GetMonAbility(struct Pokemon *mon);
-#ifdef FIRE_RED_LEAF_GREEN
-extern const u8 *CfruGetAbilityName(u16 ability, u16 species);
-extern const u8 *(* const volatile gCfruGetAbilityName)(u16 ability, u16 species);
-extern bool8 HasCfruGetAbilityName(void);
+extern void SetUpItemUseOnFieldCallback(u8 taskId);
+#ifdef TRE_3X
+/* Native dependencies; the complete field-item wrapper lives in sys_function.c. */
+extern void SetUpItemUseCallback(u8 taskId);
+extern void FieldCB_UseItemOnField(void);
+extern void (*gFieldCallback)(void);
 #endif
+extern u8 CreateMonIcon(u16 species, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority, u32 personality, bool32 handleDeoxys);
+extern void SpriteCB_MonIcon(struct Sprite *sprite);
+extern void DestroySprite(struct Sprite *sprite);
+extern u8 CreateMonIconSprite(struct MonIconSpriteTemplate *iconTemplate, s16 x, s16 y, u8 subpriority);
+extern void TryLoadAllMonIconPalettesAtOffset(u16 offset);
+#ifdef TRE_3X
+/* Register palette tags as well as copying all six native OBJ palettes. */
 extern void LoadMonIconPalettes(void);
+#endif
+extern void LoadWindowGfx(u8 windowId, u8 frameId, u16 destOffset, u8 palOffset);
+extern u8 GetGenderFromSpeciesAndPersonality(u16 species, u32 personality);
+extern void SetMonMoveSlot(struct Pokemon *mon, u16 move, u8 slot);
+extern u16 GetAbilityBySpecies(u16 species, u8 abilityNum);
+extern u16 BagGetItemIdByPocketPosition(u8 pocketId, u16 pocketPos);
+extern bool8 RemoveBagItem(u16 itemId, u16 count);
 
 extern void debug();
 
 extern u8 throughWallFlag[];
+#ifdef TRE_3X
+extern u8 gPaletteFade[];
+#else
 extern struct fade_ctrl *gPaletteFade;
+#endif
 extern u16 *gSpecialVar_0x8004;
 extern struct Sprite gSprites[];
 extern u16 gPlttBufferUnfaded[];
@@ -116,6 +148,13 @@ extern u16 gPlttBufferFaded[];
 extern u8 gPlayerPartyCount[];
 extern struct Pokemon gPlayerParty[];
 extern struct BagPocket gBagPockets[];
+#ifdef TRE_3X
+extern const u8 gNatureInfo[]; /* Direct 20-byte records, not a pointer slot. */
+#else
+extern u32 gNatureNamePointersPtr[];
+#endif
+
+extern void (*sItemUseOnFieldCB[])(u8);
 
 extern u8 gStringVar1[];
 
@@ -127,8 +166,13 @@ extern struct SaveBlock2 gSaveBlock2;
 
 extern struct Time gLocalTime;
 extern struct Main gMain;
+#ifdef TRE_3X
+extern struct task gTasks[];
+#else
 extern struct Task *gTasks;
+#endif
 
+extern u32 *gMonIconTablePtr;
 extern u32 *gMonFrontPicTablePtr;
 extern u32 gItemIconTablePtr;
 extern u32 *gMonPaletteTablePtr;
@@ -140,7 +184,6 @@ extern u32 gMonIconPaletteTablePtr[];
 extern u32 gMoveNamesPtr[];
 extern u32 gItemsPtr[];
 extern u32 gBattleMovesPtr[];
-extern u32 gNatureNamePointersPtr[];
 
 extern u8 sCursor_Gfx[];
 extern u8 gFrontierPassCursor_Pal[];

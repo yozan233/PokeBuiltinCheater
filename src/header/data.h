@@ -1,9 +1,27 @@
 #include "funcs.h"
 #include "get_attr.h"
 
+#ifdef TRE_3X
+/* TRE allocator callers keep the legacy one-argument interface. */
+void *Tre3Alloc(u32 size);
+void *Tre3AllocZeroed(u32 size);
+#define Alloc Tre3Alloc
+#define AllocZeroed Tre3AllocZeroed
+u16 Tre3Random(void);
+#define Random Tre3Random
+/* Keep caller IDs stable, including direct nickname/experience/Pokerus calls. */
+u32 Tre3GetMonData(struct Pokemon *mon, u8 request, const void *data);
+void Tre3SetMonData(struct Pokemon *mon, u8 request, const void *data);
+#define GetMonData Tre3GetMonData
+#define SetMonData Tre3SetMonData
+#include "tre_3x_runtime.h"
+#endif
+
 
 extern struct task *tasks;
+#ifndef TRE_3X
 extern u8 **malloc_pointer_loc;
+#endif
 extern struct fade_ctrl *pal_fade_control;
 
 #define VRAM         0x06000000
@@ -22,11 +40,14 @@ extern const u8 *mouse_pos_table[];
 // extern char *displayed_string;
 // extern u8 *hand_id_loc;
 extern struct superstate *super;
+#ifndef TRE_3X
 extern struct MyDatastruct *myTempData;
 extern struct MySaveblock *mySav;
+#endif
 
 extern const struct ListQuantityLimit gQuantityLimit;
 extern const struct NameLengthConfig gNameLengthConfig;
+extern const struct DataSizeConfig gDataSizeConfig;
 
 
 extern void ShowBg01();

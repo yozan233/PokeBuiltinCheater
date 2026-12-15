@@ -1,4 +1,8 @@
 #include "header/data.h"
+#ifdef TRE_3X
+#include "header/tre_3x.h"
+#endif
+
 
 extern u32 GetPenWuMax();
 extern struct Pokemon *getCurrentPlayerParty();
@@ -13,17 +17,18 @@ extern void loadRepelStepCount();
 extern u8 *getItemNameValid(u16 itemId);
 extern void InitKeyboard();
 extern void SetText_MsgBox(u8 *str);
-extern u8 *getBattleTextBuff(u8 type,u8 value);
+extern u8 *getBattleTextBuff(u8 type,u16 value,u8 bitSize);
 extern void UpDateSelectedMousePos();
 extern bool8 validAttackName(u16 attackNum);
 extern bool8 validMonSpeciesNameValid(u16 species);
 extern void UpdateKeyboardValue();
+extern void restart(int i);
 extern void destroyMonIconSprite();
 u8 getMapId(u16 mapGroup, u16 mapNum);
 u8 *getPlayerNameOffset();
 u16 get_ballNum(u8 index);
 u16 getAttackNum(u8 n);
-u8 getMoveAttr(u8 n);
+u16 getMoveAttr(u8 n);
 u8 *getTypeName(u8 type);
 u8 *getAttackName(u16 attackNum);
 u32 getMonName(u16 monNum);
@@ -44,6 +49,10 @@ void PrintSmallText(u8 x, u8 y, u8 *str);
 void UpdateSmallString(u8 pos_x, u8 pos_y, u8 *str,u16 len);
 void PrintText(u8 x, u8 y, u8 *str);
 void UpdateNumSmallString(u8 pos_x, u8 pos_y, u32 num);
+#ifdef ENGLISH_RESOURCE
+void UpdateMoveNumSmallString(u8 pos_y, u32 num);
+void UpdateMoveSmallString(u8 pos_y, u8 *str);
+#endif
 void getBallCount();
 void get_ball_addr();
 void ShowMonName();
@@ -65,6 +74,7 @@ void set_item_tile();
 #endif
 
 #ifdef RUBY_SAPPHIRE
+
 #define POS_04 0
 #define POS_09 8
 #define POS_10 8
@@ -99,6 +109,7 @@ void set_item_tile();
 #define LIMIT510_TITLE_X 48
 
 #else
+
 #define POS_04 4
 #define POS_09 9
 #define POS_10 10
@@ -149,6 +160,28 @@ void set_item_tile();
 #define SPECIE_TITLE_BASE_X 10
 #endif
 
+#ifdef ENGLISH_RESOURCE
+#ifdef RUBY_SAPPHIRE
+#define POKE_INFO_LEFT_TITLE_X (POS_24 - 16)
+#define MOVE_SECONDARY_TITLE_X (POS_70 + 2)
+#define SPECIE_TITLE_X (SPECIE_TITLE_BASE_X - 8)
+#else
+#define POKE_INFO_LEFT_TITLE_X (POS_24 - 12)
+#define MOVE_SECONDARY_TITLE_X (POS_70 + 4)
+#define SPECIE_TITLE_X (SPECIE_TITLE_BASE_X - 4)
+#endif
+#define POKE_INFO2_LEFT_TITLE_X POS_24
+#define POKE_INFO_RIGHT_TITLE_X (POS_124 - 8)
+#define POKE_INFO2_RIGHT_TITLE_X POS_120
+#define IVEV_RIGHT_TITLE_X (POS_124 - 8)
+#define MOVE_VALUE_X (POS_44 + 8)
+#define CANCEL_TITLE_X (POS_204 - 9)
+#define CATCH_LOCATION_VALUE_X POS_156
+#define MON_COPY_VALUE_X POS_60
+#define OBEDIENCE_VALUE_X POS_156
+#define POKE_INFO_LEFT_VALUE_CLEAR_WIDTH (POKE_INFO_RIGHT_TITLE_X - POS_60 - 4)
+#define MOVE_VALUE_CLEAR_WIDTH (MOVE_SECONDARY_TITLE_X - MOVE_VALUE_X - 4)
+#else
 #define POKE_INFO_LEFT_TITLE_X POS_24
 #define POKE_INFO2_LEFT_TITLE_X POS_24
 #define POKE_INFO_RIGHT_TITLE_X POS_124
@@ -161,6 +194,7 @@ void set_item_tile();
 #define CATCH_LOCATION_VALUE_X POS_164
 #define MON_COPY_VALUE_X POS_76
 #define OBEDIENCE_VALUE_X POS_172
+#endif
 
 
 /**
@@ -176,25 +210,45 @@ void UpdatePageValue(u8 page)
             //亲密度
             UpdateNumber(POS_168, POS_28, myTempData->happiness, 3);
 
-            //性格
-			//u8 *naturesTable = text_table[TEXT_NATURES_TABLE];
-            //u8 *naturesStr = naturesTable+5*myTempData->nature;
+			//性格
 			u8 *naturesStr = myTempData->textBuffer.wordList;
 			getNatureName(myTempData->nature,naturesStr);
+			#ifdef ENGLISH_RESOURCE
+			ClearStringForWidth(POS_60, POS_56, POKE_INFO_LEFT_VALUE_CLEAR_WIDTH);
+			PrintText(POS_60, POS_56, naturesStr);
+			#else
 			UpdateString(POS_60, POS_56, naturesStr, 5);
+			#endif
 
             //特性
             u8 *abilityName = getAbilityName();
 			if(!abilityName){
+                #ifdef ENGLISH_RESOURCE
+                abilityName = text_table[TEXT_UNKNOWN_ABILITY]+9*myTempData->abilityNumPos;
+                #else
                 abilityName = text_table[TEXT_UNKNOWN_ABILITY]+6*myTempData->abilityNumPos;
+                #endif
 			}
+			#ifdef ENGLISH_RESOURCE
+			ClearStringForWidth(POS_60, POS_84, POKE_INFO_LEFT_VALUE_CLEAR_WIDTH);
+			PrintText(POS_60, POS_84, abilityName);
+			#else
 			UpdateString(POS_60, POS_84, abilityName, 5);
+			#endif
 
             //闪光
+			#ifdef ENGLISH_RESOURCE
+			UpdateString(POS_160,POS_56,text_table[TEXT_NOTSHINY]+3*myTempData->shiny,3);
+			#else
 			UpdateString(POS_160,POS_56,text_table[TEXT_NOTSHINY]+2*myTempData->shiny,3);
+			#endif
 
             //性别
+			#ifdef ENGLISH_RESOURCE
+			UpdateString(POS_160,POS_84,text_table[TEXT_GENDER_TABLE]+4*myTempData->sex,2);
+			#else
 			UpdateString(POS_160,POS_84,text_table[TEXT_GENDER_TABLE]+4*myTempData->sex,1);
+			#endif
 		}return;
 		case PAGE_POKE_INFO2:{
 			#ifndef FIRE_RED_LEAF_GREEN
@@ -276,20 +330,37 @@ void UpdatePageValue(u8 page)
                 UpdateString(POS_18,POS_20+i*POS_18,nameStr,6);
 			}
 			
-			u8 power = getMoveAttr(1);//威力
+			u16 power = getMoveAttr(1);//威力
+			#ifdef ENGLISH_RESOURCE
+			if(power){
+				UpdateMoveNumSmallString(POS_92,power);
+			}
+			else
+				UpdateMoveSmallString(POS_92,textNone);
+			#else
 			if(power){
 				UpdateNumSmallString(POS_44,POS_92,power);
 			}
 			else
 				UpdateSmallString(POS_44,POS_92,textNone,3);
+			#endif
 
             u8 accuracy = getMoveAttr(3);//命中率
+            #ifdef ENGLISH_RESOURCE
+            if(accuracy){
+                UpdateMoveNumSmallString(POS_106,accuracy);
+            }
+            else{
+                UpdateMoveSmallString(POS_106,textNone);
+            }
+            #else
             if(accuracy){
                 UpdateNumSmallString(POS_44,POS_106,accuracy);
             }
             else{
                 UpdateSmallString(POS_44,POS_106,textNone,3);
             }
+            #endif
 
             #ifdef RUBY_SAPPHIRE
             PrintSmallText(MOVE_SECONDARY_TITLE_X,POS_92,text_table[TEXT_MOVE_TYPE]);//属性
@@ -528,12 +599,12 @@ void InitPage(u8 page){
 		#ifndef RUBY_SAPPHIRE
 		HideSprite(mySav->itemPicId);
 		#endif
-		destroyMonIconSprite();
+        destroyMonIconSprite();
 		HideSprite(mySav->monPicId);
 		break;
 	case PAGE_POKE_INFO:
 		initMonTempData();
-		//ShowSprite(mySav->monIconId);
+//		ShowSprite(mySav->monIconId);
 		break;
 	case PAGE_POKE_INFO2:
 		get_ball_addr();
@@ -661,7 +732,7 @@ void SetPageTxet(u8 page){
 		PrintText(POS_24, POS_56, text_table[TEXT_ATTACK]);//物攻
 		PrintText(POS_24, POS_84, text_table[TEXT_DEFENSE]);//物防
 		PrintText(IVEV_RIGHT_TITLE_X,POS_28,text_table[TEXT_SPEED]);//速度
-		PrintText(IVEV_RIGHT_TITLE_X, POS_56, text_table[TEXT_SP_ATTACK]);//特攻
+		PrintText(IVEV_RIGHT_TITLE_X, POS_56,text_table[TEXT_SP_ATTACK]);//特攻
 		PrintText(IVEV_RIGHT_TITLE_X,POS_84,text_table[TEXT_SP_DEFENSE]);//特防
         u8 *ivevTitle = text_table[TEXT_IV+(myTempData->page-PAGE_IVS)];
 		PrintText(POS_180,0,ivevTitle);//个体/努力
@@ -748,23 +819,14 @@ void SetShowNickNameOnly(bool8 b){
     myTempData->textBuffer.monName[nickLength] = b?0xFF:0xBA;
 }
 
-/**
- * 获取作者文本
- */
 u8 *GetAuthorText(){
-    return text_table[TEXT_AUTHOR];
+    return (u8 *)text_table[TEXT_AUTHOR];
 }
 
-/**
- * 获取版本文本
- */
 u8 *GetVersionText(){
-    return text_table[TEXT_VERSION];
+    return (u8 *)text_table[TEXT_VERSION];
 }
 
-/**
- * 显示小字体文本
- */
 void PrintSmallText(u8 x, u8 y, u8 *str){
 	#ifndef RUBY_SAPPHIRE
     UpdateMainWindowsText(0,str,x,y);
@@ -840,6 +902,20 @@ void UpdateNumSmallString(u8 pos_x, u8 pos_y, u32 num){
 	ConvertIntToDecimalStringN(numTextBuff,num,2,3);
 	UpdateSmallString(pos_x,pos_y,numTextBuff,3);
 }
+
+#ifdef ENGLISH_RESOURCE
+void UpdateMoveNumSmallString(u8 pos_y, u32 num){
+    u8 *numTextBuff = &myTempData->numTextBuff;
+	ConvertIntToDecimalStringN(numTextBuff,num,2,3);
+	UpdateMoveSmallString(pos_y,numTextBuff);
+}
+
+void UpdateMoveSmallString(u8 pos_y, u8 *str){
+	ClearStringForWidth(MOVE_VALUE_X,pos_y,MOVE_VALUE_CLEAR_WIDTH);
+	PrintSmallText(MOVE_VALUE_X,pos_y,str);
+}
+#endif
+
 void UpdateSmallString(u8 pos_x, u8 pos_y, u8 *str,u16 len){
 	ClearStringForWidth(pos_x,pos_y,8*len);
 	PrintSmallText(pos_x,pos_y,str);
@@ -944,24 +1020,24 @@ u16 getAttackNum(u8 n){
 
 
 u8 *getAbilityName(){
-    u16 ability = myTempData->abilityNums.nums[myTempData->abilityNumPos];
-    u8 *abilityName;
-#ifdef FIRE_RED_LEAF_GREEN
-    if (HasCfruGetAbilityName())
-        abilityName = (u8 *)gCfruGetAbilityName(ability, myTempData->species);
-    else
+#ifdef TRE_3X
+    u16 abilitie = Tre3SpeciesAbility(myTempData->species,myTempData->abilityNums.nums[myTempData->abilityNumPos]);
+#else
+	u16 abilitie = GetAbilityBySpecies(myTempData->species,myTempData->abilityNums.nums[myTempData->abilityNumPos]);
 #endif
-        abilityName = getBattleTextBuff(B_BUFF_ABILITY, ability);
 
-    if (abilityName && checkNameString(abilityName, gNameLengthConfig.abilityNameLength))
-        return abilityName;
-    return 0;
+    u8 *abilityName = getBattleTextBuff(B_BUFF_ABILITY,abilitie,2);
+	if (checkNameString(abilityName,gNameLengthConfig.abilityNameLength)){
+		return abilityName;
+	}
+	
+	return 0;
 }
 
 u8 *getTypeName(u8 type){
     if (type > 0x17)
         type &= 0xF;
-    u8 *typeNames = getBattleTextBuff(B_BUFF_TYPE,type);
+    u8 *typeNames = getBattleTextBuff(B_BUFF_TYPE,type,1);
 	return typeNames;
 }
 
@@ -982,15 +1058,93 @@ void LoadMonIVEV(){
 
 //获取技能参数 
 //0 effect; 1 power; 2 type; 3 accuracy;4 pp; 5 secondaryEffectChance;6 target;7 priority;8 flags;
-u8 getMoveAttr(u8 n){
+u16 getMoveAttr(u8 n){
+#ifdef TRE_3X
+    return Tre3MoveAttribute(myTempData->attackBuffer, n);
+#else
 	u32 battleMovespecies = gBattleMovesPtr[0];
-	battleMovespecies += myTempData->attackBuffer*MOVE_DATA_SIZE;
-	u8 attr = ((u8 *)battleMovespecies)[n];
+	battleMovespecies += myTempData->attackBuffer*gDataSizeConfig.moveDataSize;
+	u8 attr = ((u8 *)battleMovespecies)[n+gDataSizeConfig.moveDataDiff];
 	return attr;
+#endif
 }
+
+#ifdef TRE_3X
+/* TRE uses Smol image headers and raw 16-color palettes. Decode into RAM
+ * first: a species picture may contain more than one 64x64 frame.
+ */
+extern void DecompressDataWithHeaderWram(const u32 *src, void *dest);
+
+static void *Tre3DecompressImage(const u32 *src, u32 minimumSize)
+{
+    if (!Tre3RomRange(src, 8))
+        return NULL;
+    u32 header = *src;
+    u32 mode = header & 0xF;
+    u32 size;
+    if (mode == 0 && (header & 0xFF) == 0x10)
+        size = header >> 8;
+    else if (mode >= 1 && mode <= 6)
+        size = ((header >> 4) & 0x3FFF) * 4;
+    else
+        return NULL;
+    if (size < minimumSize || size > 0x4000)
+        return NULL;
+    void *buffer = Alloc(size);
+    if (buffer != NULL)
+        DecompressDataWithHeaderWram(src, buffer);
+    return buffer;
+}
+
+static void Tre3CopyPalette(const u16 *palette)
+{
+    static const u16 emptyPalette[16] = {0};
+    if (!Tre3RomRange(palette, 0x20))
+        palette = emptyPalette;
+    /* The page fades in after drawing its pictures. Updating only the faded
+     * buffer lets that fade restore the stale (black) unfaded OBJ bank. */
+    LoadPalette((void *)palette, 0x1D0, 0x20);
+}
+
+static void Tre3SetItemTile(void)
+{
+    u8 *record = Tre3ItemRecord(myTempData->itemBuffer);
+    const u32 *pic = *(const u32 **)(record + TRE3_ITEM_PIC_OFFSET);
+    void *buffer = Tre3DecompressImage(pic, 0x120);
+    if (buffer != NULL)
+    {
+        CpuFastFill(0, (void *)itemTilesArm, 0x200);
+        CopyItemIconPicTo4x4Buffer(buffer, (void *)itemTilesArm);
+        Free(buffer);
+    }
+    else
+        CpuFastFill(0, (void *)itemTilesArm, 0x200);
+    Tre3CopyPalette(*(const u16 **)(record + TRE3_ITEM_PALETTE_OFFSET));
+}
+
+static void Tre3SetSpeciesTile(void)
+{
+    u8 *record = Tre3SpeciesRecord(myTempData->attackBuffer);
+    const u32 *pic = *(const u32 **)(record + TRE3_SPECIES_FRONT_PIC_OFFSET);
+    void *buffer = Tre3DecompressImage(pic, 0x800);
+    if (buffer != NULL)
+    {
+        CpuSet(buffer, (void *)monTilesArm, 0x400);
+        Free(buffer);
+    }
+    else
+        CpuFastFill(0, (void *)monTilesArm, 0x800);
+    u32 paletteOffset = myTempData->shiny_2
+        ? TRE3_SPECIES_SHINY_PALETTE_OFFSET : TRE3_SPECIES_PALETTE_OFFSET;
+    Tre3CopyPalette(*(const u16 **)(record + paletteOffset));
+}
+#endif
 
 #ifndef RUBY_SAPPHIRE
 void set_item_tile(){
+#ifdef TRE_3X
+    Tre3SetItemTile();
+#else
 	struct ItemIcon *itemIconTableBase = (struct ItemIcon *)gItemIconTablePtr;
 	struct ItemIcon *itemIcon = itemIconTableBase + myTempData->itemBuffer;
 	
@@ -1003,18 +1157,22 @@ void set_item_tile(){
 	if(!checkLZ(itemIcon->pal))
 		itemIcon = itemIconTableBase;
 	LZ77UnCompVram(itemIcon->pal,GetOBJPaletteMem2(0xD0));
+#endif
 }
 #endif
 
 void set_poke_tile(){
+#ifdef TRE_3X
+    Tre3SetSpeciesTile();
+#else
 	struct CompressedSpriteSheet *monFrontPicTable = (struct CompressedSpriteSheet *)(gMonFrontPicTablePtr);
 	struct CompressedSpriteSheet *monFrontPic = monFrontPicTable + myTempData->attackBuffer;
 	if(!checkPicLZ(monFrontPic->data))
 		monFrontPic = monFrontPicTable;
 	
 	LZ77UnCompVram(monFrontPic->data, (void *) monTilesArm);
-
-    u32 *palPtr = myTempData->shiny_2 ? &gMonShinyPaletteTablePtr : &gMonPaletteTablePtr;
+	
+	u32 *palPtr = myTempData->shiny_2 ? &gMonShinyPaletteTablePtr : &gMonPaletteTablePtr;
 
 	struct CompressedSpritePalette *monPaletteTable = (struct CompressedSpritePalette *)(palPtr[0]);
 	struct CompressedSpritePalette *monPalette = monPaletteTable + myTempData->attackBuffer;
@@ -1023,6 +1181,7 @@ void set_poke_tile(){
 		monPalette = monPaletteTable;
 		
 	LZ77UnCompVram(monPalette->data,GetOBJPaletteMem2(0xD0));
+#endif
 }
 
 bool8 checkPicLZ(struct LZData *data){

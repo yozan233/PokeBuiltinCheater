@@ -1,6 +1,5 @@
 #include "header/data.h"
 //flags for buttons3_new_remapped:1=A,2=B,4=SELECT,8=START,0x10=RIGHT,0x20=LEFT,0x40=UP,0x80=DOWN,0x100=L,0x200=R
-extern struct rbox_short rbox_table[];
 extern void ButtonAEvent();
 extern bool8 ButtonBEvent();
 extern void ButtonSelectEvent();
@@ -77,6 +76,12 @@ void task_02(u8 task_id)
 
 void aborter(u8 task_id)
 {
+#ifdef TRE_3X
+    if (Tre3PaletteFadeActive())
+        return;
+    FreeAllWindowBuffers();
+    Tre3ReleaseRuntime();
+#else
 	if(((pal_fade_control->mix_color) >> 8 & 0x80))
 		return;
 	DestroyTask(task_id);
@@ -84,6 +89,7 @@ void aborter(u8 task_id)
 	FreeAllWindowBuffers();
 	#endif
 	Free(*malloc_pointer_loc);
+#endif
 	SetMainCallback2(CB2_ReturnToFieldContinueScript);
 }
 

@@ -1,8 +1,10 @@
 #include "header/data.h"
+#ifdef TRE_3X
+#include "header/tre_3x.h"
+#endif
 
 extern void task_loader(u8);
-extern u32 GetMonData(struct Pokemon* poke_address, u8 request);
-extern void SetMonPidTid(struct Pokemon *mon,u32 pid,u32 tid);
+extern u32 GetMonData(struct Pokemon* poke_address, u8 request, const void* data);
 extern u8 CreateMyMonIcon(u16 species);
 void initMonTempData();
 void loadMonName();
@@ -12,42 +14,58 @@ void loadMonIsShiny();
 void loadMonGender(u16 species);
 u32 getCurrentMonData(u8 request);
 struct Pokemon *getCurrentPlayerParty();
-struct BaseStats* getSpeciesBaseStats(u16 species);
 struct Sprite *getSprite(u8 id);
 u8 *getMonSpeciesName(u16 species);
 u8 *getItemName(u16 itemId);
 void backupMonTempData();
 
-void main_func()
+static void StartCheaterPage(void)
 {
+#ifdef TRE_3X
+    if (!Tre3StartRuntime())
+    {
+        SetMainCallback2(CB2_ReturnToFieldContinueScript);
+        return;
+    }
+    ResetAllSpriteData();
+#else
 	*malloc_pointer_loc = (u8 *) AllocZeroed(0x1004);
     ResetAllSpriteData();
 	mySav->task_id = CreateTask(task_loader,1);
+#endif
 	SetMainCallback2(MainCB2);
 }
 
+void main_func(u8 taskId)
+{
+    StartCheaterPage();
+    DestroyTask(taskId);
+}
+
+void MenuMode_StartCheater(void)
+{
+    StartCheaterPage();
+}
 
 /**
- * 获取精灵最大等级
-*/
-u8 getMonMaxLevel(){
-    void* fun = ItemUseCB_RareCandy;
-	#ifdef FIRE_RED_LEAF_GREEN
-	fun += 0x25;
-	#elif RUBY_SAPPHIRE
-	fun += 0x27;
-	#else
-	fun += 0x35;
-	#endif
-	u8 maxLvl = ((u8*) fun)[0];
-	return maxLvl;
+ * 获取性格名称
+ */
+void getNatureName(u8 nature,u8 *dest){
+#ifdef TRE_3X
+    StringCopy(dest, Tre3NatureName(nature));
+#else
+	u32* gNatureNamePointers = *gNatureNamePointersPtr;
+	u32* namePtr = (u32*)(gNatureNamePointers + nature);
+	u8* name = (u8*)namePtr[0];
+	StringCopy(dest,name);
+#endif
 }
 
 /**
  * 初始化精灵临时数据
 */
 void initMonTempData(){
-	myTempData->maxLvl = getMonMaxLevel();
+	myTempData->maxLvl = 100;
 	myTempData->PID = getCurrentMonData(ATTR_PID);
 	myTempData->TID = getCurrentMonData(ATTR_TID);
 	myTempData->egg = getCurrentMonData(ATTR_IS_EGG);
@@ -83,7 +101,7 @@ void refreshMonTempData(){
 void loadMonName(){
     struct Pokemon *party =	getCurrentPlayerParty();
     struct TextBuffer *textBuffer = &myTempData->textBuffer;
-	StringCopy(textBuffer->monName,party->nickname);
+    GetMonData(party,ATTR_NAME,&textBuffer->monName);
 	u8* nameStr = textBuffer->monName;
 	nameStr[10] = 0xFF;
 	u8 len = 0;
@@ -94,37 +112,18 @@ void loadMonName(){
 	nameStr[0x1F] = len;
 	StringCopy(nameStr+len+1,getMonSpeciesName(myTempData->species));
 }
-
-/**
- * 获取性格名称
- */
-void getNatureName(u8 nature,u8 *dest){
-	u32* gNatureNamePointers = *gNatureNamePointersPtr;
-	u32* namePtr = (u32*)(gNatureNamePointers + nature);
-	u8* name = (u8*)namePtr[0];
-	//ch<0x20 && ch!=0 && ch != 0x6 && ch != 0x1B //中文
-	bool8 chinesFlag = FALSE;
-	while (*name != 0xFF){
-		u8 ch = *name;
-		if(!chinesFlag && (ch == 0x5C || ch == 0x85))
-			break;
-		if(chinesFlag)
-			chinesFlag = FALSE;
-		else 
-			chinesFlag = ch<0x20 && ch!=0 && ch != 0x6 && ch != 0x1B;
-		*dest = ch;
-		dest++;
-		name++;
-	}
-	*dest = 0xFF;
-}
-
 /**
  * 获取种族名字
 */
 u8 *getMonSpeciesName(u16 species){
+#ifdef TRE_3X
+    if (species >= Tre3SpeciesTableCount())
+        return Tre3Name((u8 *)0, 1);
+    return Tre3Name(Tre3SpeciesRecord(species) + TRE3_SPECIES_NAME_OFFSET, 13);
+#else
 	u32 speciesNames = gSpeciesNamesPtr[0];
 	return (u8*)(speciesNames + 0xB*species);
+#endif
 }
 
 void destroyMonIconSprite(){
@@ -143,77 +142,52 @@ void destroyMonIconSprite(){
 */
 void loadMonIconSprite(){
 	u16 species = getCurrentMonData(ATTR_SPECIES_2);
-	
-	// loadMonIconTiles(species);
-	// struct Sprite* sprites = getSprite(mySav->monIconId);
-    // u32 monIconPaletteIndices = gMonIconPaletteIndicesPtr[0];
-    // u32 monIconPaletteIndex = ((u8*)(myTempData->species+monIconPaletteIndices))[0];
-	// sprites->oam.paletteNum = monIconPaletteIndex;
+//	u32 monIconPaletteIndices = gMonIconPaletteIndicesPtr[0];
+//	u32 monIconPaletteIndex = ((u8*)(myTempData->species+monIconPaletteIndices))[0];
+//	monIconPaletteIndex += 1;
+//
+//	loadMonIconTiles(species);
+//	struct Sprite* sprites = getSprite(mySav->monIconId);
+//	sprites->oam.paletteNum = monIconPaletteIndex;
 
-	destroyMonIconSprite();
-	mySav->monIconId = CreateMyMonIcon(species);
+//    //menuBox->monSpriteId = CreateMonIcon(species, SpriteCB_MonIcon, menuBox->spriteCoords[0], menuBox->spriteCoords[1], 4, pid, handleDeoxys);
+//    mySav->monIconId = CreateMonIcon(species,debug,0x1A,0x4,4,0,0);
+
+//    mySav->monIconId = CreateMonIconSprite(&gMonIconTemplate, 0x1A,0x4, 4);
+
+    destroyMonIconSprite();
+    mySav->monIconId = CreateMyMonIcon(species);
+
 }
 
 void loadAbilityNums(){
     ((u32*)&myTempData->abilityNums)[0] = 0;
     myTempData->abilityNumPos = 0;
+    u8 pos = 0;
+    u8 abilityNum = getCurrentMonData(ATTR_ABILITY_BIT);
     int ability = 0;
-	struct Pokemon *curMon = getCurrentPlayerParty();
-
-	#ifdef FIRE_RED_LEAF_GREEN
-	struct Pokemon *tempMon = NULL;
-    #endif
-
-	u8 size = 0;
     for (int num = 0;num<3;num++){
-		myTempData->abilityNums.nums[num] = 0;
-
-		#ifdef FIRE_RED_LEAF_GREEN
-		if(HasCfruGetAbilityName()){
-			if(tempMon == NULL){
-				tempMon = Alloc(MON_DATA_SIZE);
-				memcpy(tempMon, curMon, MON_DATA_SIZE);
-			}
-			SetMonPidTid(tempMon,num,myTempData->TID);
-			((struct Pokemon2*)tempMon)->hiddenAbility = num == 2;
-			int abilityIdTemp = GetMonAbility(tempMon);
-			if(abilityIdTemp == 0)
-				continue;
-			if (abilityIdTemp != ability){
-				ability = abilityIdTemp;
-				if(abilityIdTemp == GetMonAbility(curMon)){
-					myTempData->abilityNumPos = num;
-				}
-				myTempData->abilityNums.nums[num] = abilityIdTemp;
-				size++;
-			}
-		}
-		else
-		#endif
-		{
-			int abilityTemp = GetAbilityBySpecies(myTempData->species,num);
-			if(abilityTemp == 0)
-				continue;
-			if (abilityTemp != ability){
-				ability = abilityTemp;
-				if(GetMonData(curMon,ATTR_ABILITY_BIT) == num){
-					myTempData->abilityNumPos = num;
-				}
-				myTempData->abilityNums.nums[num] = abilityTemp;
-				size++;
-			}
-		}
-
+#ifdef TRE_3X
+        int abilityTemp = Tre3SpeciesAbility(myTempData->species,num);
+#else
+        int abilityTemp = GetAbilityBySpecies(myTempData->species,num);
+#endif
+        if (abilityTemp == 0)
+            continue;
+        if (abilityTemp != ability){
+            ability = abilityTemp;
+            if (abilityNum == num){
+                myTempData->abilityNumPos = pos;
+            }
+            myTempData->abilityNums.nums[pos] = num;
+            pos++;
+        }
     }
-
-	myTempData->abilityNums.size_1 = size;
-
-	#ifdef FIRE_RED_LEAF_GREEN
-	if(tempMon != NULL){
-		Free(tempMon);
-	}
-	#endif
-
+#ifdef TRE_3X
+    myTempData->abilityNums.size_1 = pos ? pos-1 : 0;
+#else
+    myTempData->abilityNums.size_1 = pos-1;
+#endif
 }
 
 struct Sprite *getSprite(u8 id){
@@ -236,40 +210,35 @@ void loadMonIsShiny(){
 	}
 }
 
+u8 CalcGender2(u16 species, u32 personality){
+    u8 genderRatio = GetGenderFromSpeciesAndPersonality(species,personality);
+    if (genderRatio == 0xFF){
+        return GENDER_NONE;
+    }
+
+    //当 flag < 1 时，代码恒返回 0xFE。
+    //当 flag >= 0xFE 时，代码恒返回 0x00。
+    //所以当genderRatio等于0xFE时flag取0xFF，否则flag取0x00
+    u8 flag = genderRatio == 0xFE ? 0xFF : 0x00;
+
+    u8 genderRatio2 = GetGenderFromSpeciesAndPersonality(species,flag);
+    if (genderRatio == genderRatio2){
+        return genderRatio == 0xFE ? GENDER_ALL_FEMALE : GENDER_ALL_MALE;
+    }
+
+    return genderRatio == 0xFE ? GENDER_FEMALE : GENDER_MALE;
+}
+
 /**
  * 加载精灵性别
  * @param species 种族编号
  */
 void loadMonGender(u16 species){
-	struct BaseStats* baseStats = getSpeciesBaseStats(species);
-	u8 genderRatio = baseStats->genderRatio;
-	u8 gender;
-	switch (genderRatio){
-		case 0xFF:
-			gender = GENDER_NONE;
-			break;
-		case 0xFE:
-			gender = GENDER_ALL_FEMALE;
-			break;
-		case 0:
-			gender = GENDER_ALL_MALE;
-			break;
-		
-		default:{
-			u8 flag = myTempData->PID & 0xFF;
-			if (flag > genderRatio){
-				gender = GENDER_MALE;
-			}
-			else{
-				gender = GENDER_FEMALE;
-			}
-		}break;
-	}
-	myTempData->sex = gender;	
+	myTempData->sex = CalcGender2(species,myTempData->PID);
 }
 
 u32 getCurrentMonData(u8 request){
-	return GetMonData(getCurrentPlayerParty(),request);
+	return GetMonData(getCurrentPlayerParty(),request,0);
 }
 
 void setCurrentMonData2(u8 request, void *value){
@@ -290,16 +259,21 @@ void RefreshCurrentMonData(){
  * 获取当前精灵数据
 */
 struct Pokemon *getCurrentPlayerParty(){
-	return &gPlayerParty[myTempData->party];
+	int playerParty = gPlayerParty;
+	return playerParty+myTempData->party*gDataSizeConfig.monDataSize;
 }
 
 /**
  * 获取种族值数据
 */
 struct BaseStats* getSpeciesBaseStats(u16 species){
+#ifdef TRE_3X
+    return (struct BaseStats *)Tre3SpeciesRecord(species);
+#else
 	u32 gBaseStats = gSpeciesInfoPtr[0];
-	gBaseStats += (0x1C*species);
+	gBaseStats += (gDataSizeConfig.speciesDataSize*species);
 	return (struct BaseStats*)gBaseStats;
+#endif
 }
 
 /**
@@ -317,23 +291,29 @@ void PlaySound(u16 soundID){
 /**
  * 获取战斗文本缓存
 */
-u8 *getBattleTextBuff(u8 type,u8 value){
+u8 *getBattleTextBuff(u8 type,u16 value,u8 bitSize){
     struct TextBuffer *textBuffer = &myTempData->textBuffer;
 	CpuFastFill(-1,textBuffer->temp,16);
-	u8 data[] = {0,type,value,0xFF};
+	u8 data[] = {0xFD,type,value & 0xFF,bitSize != 2 ? 0xFF : (value >> 8),0xFF};
 	ExpandBattleTextBuffPlaceholders(data,textBuffer->temp);
 	return textBuffer->temp;
 }
 
 /**
  * 获取技能名称地址
- * @param attackNum 技能编号
+ * @param atackNum 技能编号
  * @return 技能名称地址，如果不存在则返回0
 */
 u8 *getAttackName(u16 attackNum){
+#ifdef TRE_3X
+    if (attackNum >= Tre3MoveTableCount())
+        return Tre3Name((u8 *)0, 1);
+    return Tre3Name(*(u8 **)Tre3MoveRecord(attackNum), 29);
+#else
 	u32 moveNames = gMoveNamesPtr[0];
 	moveNames += (attackNum*gNameLengthConfig.moveNameLength);
 	return (u8 *) moveNames;
+#endif
 }
 
 /**
@@ -351,8 +331,14 @@ struct Item *getItemData(u16 itemId){
  * @param itemId 道具编号
  */
 u8 *getItemName(u16 itemId){
+#ifdef TRE_3X
+    if (itemId >= Tre3ItemTableCount())
+        return Tre3Name((u8 *)0, 1);
+    return Tre3Name(*(u8 **)(Tre3ItemRecord(itemId) + TRE3_ITEM_NAME_OFFSET), 20);
+#else
 	struct Item *item = getItemData(itemId);
 	return item->name;
+#endif
 }
 
 /**
@@ -378,6 +364,16 @@ bool8 checkNameString(const u8 *str,u32 length){
  */
 bool8 validMonSpeciesNameValid(u16 species){
 	u32 count = gQuantityLimit.pokemonCount;
+#ifdef TRE_3X
+    /* The physical table includes slot zero and a trailing egg record.
+     * Exclude that egg from selection, without stopping at internal blanks. */
+    u32 tableCount = Tre3SpeciesTableCount();
+    if (tableCount <= 2)
+        return FALSE;
+    u32 lastSpecies = tableCount - 2;
+    if (count == 0 || count > lastSpecies)
+        count = lastSpecies;
+#endif
 	if (count != 0){
 		if(species <= count){
             return TRUE;
@@ -385,6 +381,10 @@ bool8 validMonSpeciesNameValid(u16 species){
             return FALSE;
         }
 	}
+
+    if (species < 411)
+        return TRUE;
+
 	if (checkNameString(getMonSpeciesName(species),gNameLengthConfig.pokemonNameLength)){
 		return TRUE;
 	}
@@ -397,6 +397,15 @@ bool8 validMonSpeciesNameValid(u16 species){
  */
 bool8 validAttackName(u16 attackNum){
 	u32 count = gQuantityLimit.moveCount;
+#ifdef TRE_3X
+    /* TRE move names are pointers; do not scan beyond the mapped table. */
+    u32 tableCount = Tre3MoveTableCount();
+    if (tableCount <= 1)
+        return FALSE;
+    u32 lastMove = tableCount - 1;
+    if (count == 0 || count > lastMove)
+        count = lastMove;
+#endif
 	if (count != 0){
 		if(attackNum <= count){
             return TRUE;
@@ -404,6 +413,10 @@ bool8 validAttackName(u16 attackNum){
             return FALSE;
         }
 	}
+
+    if (attackNum < 0x162)
+        return TRUE;
+
 	if (checkNameString(getAttackName(attackNum),gNameLengthConfig.moveNameLength)){
 		return TRUE;
 	}
@@ -417,8 +430,19 @@ bool8 validAttackName(u16 attackNum){
 u8 *getItemNameValid(u16 itemId){
 	u32 count = gQuantityLimit.itemCount;
 
-    struct Item *item = getItemData(itemId);
-    u8 *name = item->name;
+#ifdef TRE_3X
+    /* Zero means automatic. Pointer-name tables can have holes and lack the
+     * legacy inline-name sentinel, so use the mapped native table boundary. */
+    u32 tableCount = Tre3ItemTableCount();
+    if (tableCount <= 1)
+        return (u8 *) ITEM_NAME_NONE;
+    u32 lastItem = tableCount - 1;
+    if (count == 0 || count > lastItem)
+        count = lastItem;
+    if (itemId > count)
+        return (u8 *) ITEM_NAME_NONE;
+#endif
+    u8 *name = getItemName(itemId);
 
     u8 firstChar = name[0];
     //如果开头第一个字符是？?-，那么就是临时道具，需要跳过
@@ -430,8 +454,8 @@ u8 *getItemNameValid(u16 itemId){
         if(itemId <= count) {
             if (firstChar == 0 || firstChar == 0xFF)
                 return (u8 *) ITEM_NAME_TEMP;
-            else
-                return name;
+
+            return name;
         } else{
             return (u8 *) ITEM_NAME_NONE;
         }
@@ -446,6 +470,9 @@ u8 *getItemNameValid(u16 itemId){
 	if(checkNameString(name,nameLen)){
 		return name;
 	}
+
+    if (itemId < 0x317)
+        return (u8 *) ITEM_NAME_TEMP;
 
 	return (u8 *) ITEM_NAME_NONE;
 }
