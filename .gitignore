@@ -1,4 +1,5 @@
 /build/
+/finder/result/
 /.idea/
 /.vscode/
 /rom_offsets.ld

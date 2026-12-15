@@ -123,6 +123,16 @@ python build.py clean
 
 此命令删除 `build/`，以及**所有已配置目标**在根目录下的 `_cheater.gba` 和 `.map` 输出；保留输入 ROM、存档和其他文件。
 
+## ROM 地址查找
+
+项目提供独立的 [finder](finder/README.md)，用于读取目标 ROM，查找数据和函数地址并生成候选报告：
+
+```shell
+python finder/find_offsets.py "PkmnTeamRocket-3.1-rev1.gba" --version TRE_310_REV1
+```
+
+只需 Python 标准库，默认读取本项目的 `rom_offsets.json`，报告写入 `finder/result/`。查找过程不修改 ROM 或配置；候选需要人工核对后再用于适配，不代表构建或游戏验证通过。目标标签、符号模板和规则选择见 [finder 使用说明](finder/README.md)。
+
 ## 源码与配置
 
 | 路径 | 用途 |
@@ -136,6 +146,7 @@ python build.py clean
 | [build.py](build.py) | 构建入口、ROM 检查、空闲区选择及钩子注入 |
 | [build_text.py](build_text.py) | 文本资源生成，支持 `--language en/zh`，默认 `en` |
 | [build_sources.ini](build_sources.ini) | 源码清单，条目顺序也是链接顺序 |
+| [finder/](finder/) | ROM 数据、函数与布局的候选查找和报告工具 |
 | [src/linker.lsc](src/linker.lsc) | 链接配置，接收自动选择的注入地址 |
 | [tools/](tools/) | 独立的 Windows 构建工具链子模块 |
 
@@ -156,4 +167,3 @@ python build.py clean
 
 仓库发布源码及构建配置，游戏 ROM、存档和构建产物由使用者自行准备或生成。发布文件应从 Git 跟踪内容整理，避免将本地 ROM、存档、缓存和开发工具运行文件一起打包。
 
-本仓库目前未提供项目级许可证。第三方代码、图像素材和工具链的来源及再分发授权需分别确认，工具链由独立子模块提供。
